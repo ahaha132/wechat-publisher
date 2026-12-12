@@ -1,4 +1,4 @@
-# 微信公众号每日推文插件 v0.3.6
+# 微信公众号每日推文插件 v0.4.6
 
 每天自动：按公众号主题选题 → DeepSeek 生成推文 → 微信排版 + 生成封面 → 推送草稿箱（或自动发布）。
 
@@ -37,7 +37,7 @@ WECHAT_APPSECRET=...
 2. 设置上面三个环境变量。
 3. 打开面板：Windows 双击 `start_panel.bat`，或 `python main.py`
 4. 填公众号名称、主题定位、目标读者、选题池、发布时间，发布模式先选「推送到草稿箱（推荐）」，保存配置。
-5. 点「测试微信连接」确认密钥和白名单没问题，再点「生成今日推文」看效果，最后「推送到草稿箱」到后台检查排版。
+5. 点「测试微信连接」确认密钥和白名单没问题（点了会弹窗报结果：成功/失败原因；密钥没填会弹窗提醒先去设置里填），再点「生成今日推文」看效果，最后「推送到草稿箱」到后台检查排版。
 6. 个人订阅号未认证就一直用草稿模式（插件会拦住自动发布，避免白报错）；以后换成企业/个体户已认证号，再把账号类型和模式一起切换。
 
 ## 每天自动跑
@@ -46,7 +46,7 @@ WECHAT_APPSECRET=...
 - **Linux / 腾讯云服务器**：`python main.py --daemon` 常驻（建议用 systemd 托管），或 crontab 每天跑 `python main.py --once`。
 - 同一天重复运行会自动跳过，防止重复推文；手动强跑加 `--force`。
 
-## 界面布局（v0.3.6）
+## 界面布局（v0.4.6）
 
 - 主区三个标签页：**推文编辑**（生成/推送/预览）、**公众号定位**（名称/主题/读者/语气）、**选题池**（一行一个）。
 - 右上角 **⚙ 设置**：**密钥设置**（DeepSeek Key、微信开发者 AppID/AppSecret，保存在本机 `keys.local.json`，切勿外发）、**每日发布**（发布时间、发布模式、账号类型、模型、密钥后缀）、**外观与语言**（界面主题浅色/深色/蓝色/绿色、字体大小、简体中文/English），保存后立即生效。
@@ -61,16 +61,18 @@ WECHAT_APPSECRET=...
 
 ## 自动更新
 
-原理：软件启动时去一个固定网址拉 `version.json`，和自己的版本号比，有新版就弹窗问用户，确认后下载更新包、校验 SHA256、自动替换 exe 并重启，账号配置和密钥都在同目录文件里，不受影响。
+原理：软件启动时去一个固定网址拉 `version.json`，和自己的版本号比，有新版就弹窗问用户，确认后下载 **Setup 安装包**、校验文件大小和 SHA256（不对会自动重下一次），然后软件退出、安装包**静默安装**覆盖旧版、自动重启新版。安装目录是 `%LOCALAPPDATA%\Programs\WeChatPublisher`（当前用户目录，不需要管理员权限）；账号配置、密钥和历史记录都在 `%APPDATA%\WeChatPublisher`，更新和卸载都不会动它们，不会丢。
+
+> 旧版用 zip 解压覆盖运行中的 exe 更新，会报 `Failed to load Python DLL`，已停用；现在只走安装包静默更新，程序也是 onedir 结构（exe + `_internal` 文件夹），不要只拷单个 exe 出来用。
 
 配置步骤：
 推荐放 GitHub，项目已配好自动发版：
 
 1. 在 GitHub 新建仓库，把本项目推上去（`keys.local.json` 等密钥文件已被 .gitignore 排除，不会上传）。
-2. 以后发新版只需打标签：`git tag v0.4.0 && git push origin v0.4.0`。GitHub 会自动在 Windows 上编译 exe、打包、生成带校验码的 `version.json` 并发布 Release（见 `.github/workflows/release.yml`）。
+2. 发新版：改 `engine/publisher.py` 里的 `APP_VERSION` 后 push 到 main，或打标签 `git tag v0.4.6 && git push origin v0.4.6`。GitHub 会自动在 Windows 上跑测试、编译 onedir、用 NSIS 打 Setup 安装包和 zip、生成带校验码的 `version.json` 并发布 Release（见 `.github/workflows/release.yml`；该版本 Release 已存在会自动跳过，不重复发）。
 3. 软件里填的更新地址固定用：`https://github.com/ahaha132/wechat-publisher/releases/latest/download/version.json`，永远指向最新版，不用改。填在 设置 → 外观与语言 → 软件更新，保存后每次启动自动检查，也可以点主界面的「检查更新」。
 
-不用 GitHub 时也可以手动：`python publish_update.py 更新包.zip 版本号 更新包下载地址 "更新说明"` 生成 version.json，和更新包一起传到 Gitee/腾讯云服务器。
+不用 GitHub 时也可以手动：`python publish_update.py 安装包.exe 版本号 安装包下载地址 "更新说明" [zip路径 zip下载地址]` 生成 version.json，和安装包（及 zip）一起传到 Gitee/腾讯云服务器。
 
 ## 安全默认
 

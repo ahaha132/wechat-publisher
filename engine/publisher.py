@@ -23,12 +23,53 @@ from pathlib import Path
 # 打包成 exe 后，配置/历史/输出都放在 exe 同目录，方便多账号随时改
 ROOT = (Path(sys.executable).resolve().parent if getattr(sys, "frozen", False)
         else Path(__file__).resolve().parent.parent)
-CONFIG_PATH = ROOT / "config.json"
-ACCOUNTS_PATH = ROOT / "accounts.json"
-APP_SETTINGS_PATH = ROOT / "app_settings.json"
-KEYS_PATH = ROOT / "keys.local.json"  # 设置里填的密钥存这里，切勿外发
-HISTORY_PATH = ROOT / "history.json"
-OUTPUT_DIR = ROOT / "output"
+# 配置/密钥/历史统一存固定数据目录，更新换 exe、换文件夹都不丢
+if getattr(sys, "frozen", False) and os.environ.get("APPDATA"):
+    DATA_DIR = Path(os.environ["APPDATA"]) / "WeChatPublisher"
+else:
+    DATA_DIR = ROOT
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+for _name in ("config.json", "accounts.json", "app_settings.json",
+              "keys.local.json", "history.json"):
+    _dst = DATA_DIR / _name
+    if not _dst.exists():
+        for _src_dir in (ROOT, ROOT.parent):
+            _src = _src_dir / _name
+            if _src.exists() and _src.resolve() != _dst.resolve():
+                try:
+                    _dst.write_bytes(_src.read_bytes())
+                except OSError:
+                    pass
+                break
+CONFIG_PATH = DATA_DIR / "config.json"
+ACCOUNTS_PATH = DATA_DIR / "accounts.json"
+APP_SETTINGS_PATH = DATA_DIR / "app_settings.json"
+KEYS_PATH = DATA_DIR / "keys.local.json"  # 设置里填的密钥存这里，切勿外发
+HISTORY_PATH = DATA_DIR / "history.json"
+OUTPUT_DIR = DATA_DIR / "output"
+
+def public_ip(timeout=10) -> str:
+    """查本机公网 IP，用于微信 API IP 白名单。"""
+    for url in ("https://api.ipify.org", "https://ifconfig.me/ip"):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with _urlopen(req, timeout=timeout) as resp:
+                ip = resp.read().decode("utf-8", "ignore").strip()
+            if ip and len(ip) < 64:
+                return ip
+        except Exception:
+            continue
+    return ""
+
+
+def _urlopen(req, timeout=30):
+    """优先直连（绕开失效的系统代理，如关掉的 Clash），失败再走系统代理。"""
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        return opener.open(req, timeout=timeout)
+    except Exception:
+        return _urlopen(req, timeout=timeout)
+
 
 PUBLISH_MODES = {
     "preview": "仅生成本地预览",
@@ -47,7 +88,7 @@ ERROR_HINTS = {
 
 
 # ---------------------------------------------------------------- 应用设置与密钥
-APP_VERSION = "0.3.6"
+APP_VERSION = "0.4.6"
 APP_SETTING_DEFAULTS = {"ui_theme": "light", "font_size": 10, "language": "zh-CN",
                         "custom_bg": "#f0f0f0", "custom_accent": "#1a5fb4",
                         "update_url": "https://github.com/ahaha132/wechat-publisher/releases/latest/download/version.json"}  # 默认指向作者 GitHub 最新 Release
@@ -55,13 +96,35 @@ APP_SETTING_DEFAULTS = {"ui_theme": "light", "font_size": 10, "language": "zh-CN
 
 # 大模型选项：默认 DeepSeek V4 Pro，其他家都在，选了自动切换接口地址和密钥
 MODEL_PRESETS = [
-    ("DeepSeek V4 Pro（默认）", "deepseek-v4-pro", "https://api.deepseek.com", "DEEPSEEK_API_KEY"),
+    ("DeepSeek V4 Pro 最新旗舰（默认）", "deepseek-v4-pro", "https://api.deepseek.com", "DEEPSEEK_API_KEY"),
+    ("DeepSeek V4.1 Flash 最新", "deepseek-v4.1-flash", "https://api.deepseek.com", "DEEPSEEK_API_KEY"),
     ("DeepSeek V4 Flash", "deepseek-v4-flash", "https://api.deepseek.com", "DEEPSEEK_API_KEY"),
-    ("通义千问 Qwen3", "qwen3-max", "https://dashscope.aliyuncs.com/compatible-mode/v1", "DASHSCOPE_API_KEY"),
-    ("Kimi K2", "kimi-k2-0711-preview", "https://api.moonshot.cn/v1", "MOONSHOT_API_KEY"),
-    ("智谱 GLM-4", "glm-4-plus", "https://open.bigmodel.cn/api/paas/v4", "ZHIPU_API_KEY"),
-    ("OpenAI GPT", "gpt-4o-mini", "https://api.openai.com/v1", "OPENAI_API_KEY"),
-    ("本地 Ollama", "qwen2.5:7b", "http://localhost:11434/v1", ""),
+    ("通义千问 Qwen3 Max 旗舰", "qwen3-max", "https://dashscope.aliyuncs.com/compatible-mode/v1", "DASHSCOPE_API_KEY"),
+    ("通义千问 Qwen Max", "qwen-max", "https://dashscope.aliyuncs.com/compatible-mode/v1", "DASHSCOPE_API_KEY"),
+    ("通义千问 Qwen Plus 均衡", "qwen-plus", "https://dashscope.aliyuncs.com/compatible-mode/v1", "DASHSCOPE_API_KEY"),
+    ("通义千问 Qwen Turbo 便宜", "qwen-turbo", "https://dashscope.aliyuncs.com/compatible-mode/v1", "DASHSCOPE_API_KEY"),
+    ("通义千问 Qwen3 Coder 编程", "qwen3-coder-plus", "https://dashscope.aliyuncs.com/compatible-mode/v1", "DASHSCOPE_API_KEY"),
+    ("Kimi K2 旗舰", "kimi-k2-0711-preview", "https://api.moonshot.cn/v1", "MOONSHOT_API_KEY"),
+    ("Kimi Moonshot 128K", "moonshot-v1-128k", "https://api.moonshot.cn/v1", "MOONSHOT_API_KEY"),
+    ("Kimi Moonshot 32K", "moonshot-v1-32k", "https://api.moonshot.cn/v1", "MOONSHOT_API_KEY"),
+    ("智谱 GLM-4 Plus 旗舰", "glm-4-plus", "https://open.bigmodel.cn/api/paas/v4", "ZHIPU_API_KEY"),
+    ("智谱 GLM-4 Air 均衡", "glm-4-air", "https://open.bigmodel.cn/api/paas/v4", "ZHIPU_API_KEY"),
+    ("智谱 GLM-4 Flash 便宜", "glm-4-flash", "https://open.bigmodel.cn/api/paas/v4", "ZHIPU_API_KEY"),
+    ("豆包 Seed 1.6 旗舰", "doubao-seed-1-6-250615", "https://ark.cn-beijing.volces.com/api/v3", "ARK_API_KEY"),
+    ("豆包 1.5 Pro", "doubao-1-5-pro-32k-250115", "https://ark.cn-beijing.volces.com/api/v3", "ARK_API_KEY"),
+    ("豆包 1.5 Lite 便宜", "doubao-1-5-lite-32k-250115", "https://ark.cn-beijing.volces.com/api/v3", "ARK_API_KEY"),
+    ("MiniMax M1 旗舰", "MiniMax-M1", "https://api.minimax.chat/v1", "MINIMAX_API_KEY"),
+    ("MiniMax abab6.5s", "abab6.5s-chat", "https://api.minimax.chat/v1", "MINIMAX_API_KEY"),
+    ("OpenAI GPT-4.1 旗舰", "gpt-4.1", "https://api.openai.com/v1", "OPENAI_API_KEY"),
+    ("OpenAI GPT-4o", "gpt-4o", "https://api.openai.com/v1", "OPENAI_API_KEY"),
+    ("OpenAI GPT-4.1 mini", "gpt-4.1-mini", "https://api.openai.com/v1", "OPENAI_API_KEY"),
+    ("OpenAI GPT-4o mini 便宜", "gpt-4o-mini", "https://api.openai.com/v1", "OPENAI_API_KEY"),
+    ("Google Gemini 2.5 Pro 旗舰", "gemini-2.5-pro", "https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY"),
+    ("Google Gemini 2.5 Flash", "gemini-2.5-flash", "https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY"),
+    ("Google Gemini 2.5 Flash-Lite 便宜", "gemini-2.5-flash-lite", "https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY"),
+    ("本地 Ollama Qwen2.5 7B", "qwen2.5:7b", "http://localhost:11434/v1", ""),
+    ("本地 Ollama DeepSeek-R1 7B", "deepseek-r1:7b", "http://localhost:11434/v1", ""),
+    ("本地 Ollama Llama3.1 8B", "llama3.1:8b", "http://localhost:11434/v1", ""),
 ]
 
 
@@ -71,14 +134,20 @@ def resolve_model(model: str):
         if mid == model:
             return base, key_env
     low = (model or "").lower()
-    if low.startswith("qwen"):
-        return MODEL_PRESETS[2][2], MODEL_PRESETS[2][3]
-    if low.startswith(("kimi", "moonshot")):
-        return MODEL_PRESETS[3][2], MODEL_PRESETS[3][3]
-    if low.startswith("glm"):
-        return MODEL_PRESETS[4][2], MODEL_PRESETS[4][3]
-    if low.startswith(("gpt", "o1", "o3", "o4")):
-        return MODEL_PRESETS[5][2], MODEL_PRESETS[5][3]
+    if ":" in low:
+        return "http://localhost:11434/v1", ""
+    for prefix, base, key_env in [
+            ("qwen", "https://dashscope.aliyuncs.com/compatible-mode/v1", "DASHSCOPE_API_KEY"),
+            ("kimi", "https://api.moonshot.cn/v1", "MOONSHOT_API_KEY"),
+            ("moonshot", "https://api.moonshot.cn/v1", "MOONSHOT_API_KEY"),
+            ("glm", "https://open.bigmodel.cn/api/paas/v4", "ZHIPU_API_KEY"),
+            ("doubao", "https://ark.cn-beijing.volces.com/api/v3", "ARK_API_KEY"),
+            ("minimax", "https://api.minimax.chat/v1", "MINIMAX_API_KEY"),
+            ("abab", "https://api.minimax.chat/v1", "MINIMAX_API_KEY"),
+            ("gpt", "https://api.openai.com/v1", "OPENAI_API_KEY"),
+            ("gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY")]:
+        if low.startswith(prefix):
+            return base, key_env
     return MODEL_PRESETS[0][2], MODEL_PRESETS[0][3]
 
 
@@ -128,6 +197,23 @@ def save_keys(keys: dict, path: Path | None = None) -> None:
 def get_credential(name: str) -> str:
     """密钥读取顺序：环境变量优先，其次设置里保存的本机文件。"""
     return os.environ.get(name, "").strip() or load_keys().get(name, "").strip()
+
+
+def missing_wechat_credentials(env_suffix: str = "") -> list[str]:
+    """返回当前账号还没设置的微信开发者密钥名（AppID/AppSecret），都齐了返回 []。
+
+    与 WeChatClient 的读取顺序一致：先带后缀的（如 WECHAT_APPID_2），
+    没有再回退到不带后缀的。面板点「测试微信连接」前先用它拦截，
+    密钥没填就直接弹窗提醒，而不是点了没反应。
+    """
+    suffix = ("_" + env_suffix) if env_suffix else ""
+    missing = []
+    if not (get_credential(f"WECHAT_APPID{suffix}") or get_credential("WECHAT_APPID")):
+        missing.append("AppID")
+    if not (get_credential(f"WECHAT_APPSECRET{suffix}")
+            or get_credential("WECHAT_APPSECRET")):
+        missing.append("AppSecret")
+    return missing
 
 
 @dataclass
@@ -232,7 +318,7 @@ class AccountStore:
             self.active = next(iter(self.accounts))
 
     def history_path(self, name: str | None = None) -> Path:
-        return ROOT / f"history-{_safe_name(name or self.active)}.json"
+        return DATA_DIR / f"history-{_safe_name(name or self.active)}.json"
 
     def output_dir(self, name: str | None = None) -> Path:
         return OUTPUT_DIR / _safe_name(name or self.active)
@@ -290,7 +376,7 @@ def _post_json(url: str, payload: dict, headers: dict, timeout: int = 120) -> di
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:500]
@@ -519,7 +605,7 @@ class WeChatClient:
             f"https://api.weixin.qq.com/cgi-bin/material/add_material?access_token={token}&type=image",
             data=body, method="POST",
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with _urlopen(req, timeout=60) as resp:
             data = self._check(json.loads(resp.read().decode("utf-8")))
         return data["media_id"]
 
@@ -599,37 +685,80 @@ def is_newer(remote: str, local: str = APP_VERSION) -> bool:
 
 def check_update(update_url: str, timeout: int = 15) -> dict | None:
     """拉取 version.json，有新版本返回其内容，否则 None。
-    version.json 格式：{"version":"0.4.0","download_url":"https://.../WeChatPublisher-v0.4.0-exe.zip",
-    "sha256":"...","notes":"更新说明"}"""
+    version.json 格式：{"version":"0.4.6",
+    "download_url":"https://.../WeChatPublisher-v0.4.6-Setup.exe",
+    "sha256":"...","size":123456,
+    "setup_url":"（同 download_url）","setup_sha256":"...","setup_size":123456,
+    "notes":"更新说明"}。更新只走安装包静默安装，不再用 zip 覆盖 exe
+    （onefile 版覆盖运行中的 exe 会报 Failed to load Python DLL）。"""
     if not update_url.strip():
         return None
     req = urllib.request.Request(update_url.strip(),
                                  headers={"User-Agent": f"WeChatPublisher/{APP_VERSION}"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with _urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode("utf-8"))
-    if is_newer(data.get("version", "0")) and data.get("download_url"):
+    if is_newer(data.get("version", "0")) and (data.get("setup_url")
+                                                or data.get("download_url")):
         return data
     return None
 
 
 def download_update(info: dict, dest_dir: Path | None = None) -> Path:
-    """下载更新包并校验 SHA256（version.json 里给了才校验）。"""
-    dest_dir = dest_dir or (ROOT / "update_tmp")
+    """下载更新安装包并校验大小 + SHA256，返回安装包路径。
+
+    只接受安装包：优先 setup_url；没有 setup_url 时 download_url 必须以
+    .exe 结尾（旧版 zip 更新路线已停用，覆盖运行中的 onefile exe 会报
+    Failed to load Python DLL）。校验不符自动重新下载一次，仍不符删掉
+    坏文件并抛明确错误。文件下到 DATA_DIR/update_tmp。"""
+    dest_dir = dest_dir or (DATA_DIR / "update_tmp")
     dest_dir.mkdir(parents=True, exist_ok=True)
-    name = info["download_url"].rstrip("/").split("/")[-1] or "update.zip"
+    setup_url = str(info.get("setup_url") or "").strip()
+    url = setup_url or str(info.get("download_url") or "").strip()
+    if not url.lower().split("?", 1)[0].endswith(".exe"):
+        raise RuntimeError(
+            "更新信息里没有安装包（setup_url），旧版 zip 覆盖更新已停用。"
+            "请到发布页手动下载新版 Setup 安装包安装，配置和密钥不会丢。")
+    name = url.rstrip("/").split("/")[-1].split("?", 1)[0] \
+        or "WeChatPublisher-Setup.exe"
     dest = dest_dir / name
-    req = urllib.request.Request(info["download_url"],
-                                 headers={"User-Agent": f"WeChatPublisher/{APP_VERSION}"})
-    with urllib.request.urlopen(req, timeout=300) as resp, open(dest, "wb") as f:
-        while True:
-            chunk = resp.read(1024 * 256)
-            if not chunk:
-                break
-            f.write(chunk)
-    expected = (info.get("sha256") or "").strip().lower()
-    if expected:
-        actual = hashlib.sha256(dest.read_bytes()).hexdigest()
-        if actual != expected:
-            dest.unlink(missing_ok=True)
-            raise RuntimeError("更新包校验失败（SHA256 不一致），已删除，请重新下载")
-    return dest
+    if setup_url:
+        expected_sha = str(info.get("setup_sha256") or info.get("sha256")
+                           or "").strip().lower()
+        expected_size = info.get("setup_size", info.get("size"))
+    else:
+        expected_sha = str(info.get("sha256") or info.get("setup_sha256")
+                           or "").strip().lower()
+        expected_size = info.get("size", info.get("setup_size"))
+    try:
+        expected_size = int(expected_size) if expected_size else 0
+    except (TypeError, ValueError):
+        expected_size = 0
+
+    problem = ""
+    for _attempt in (1, 2):  # 校验不符自动重下一次
+        req = urllib.request.Request(
+            url, headers={"User-Agent": f"WeChatPublisher/{APP_VERSION}"})
+        with _urlopen(req, timeout=300) as resp, open(dest, "wb") as f:
+            while True:
+                chunk = resp.read(1024 * 256)
+                if not chunk:
+                    break
+                f.write(chunk)
+        actual_size = dest.stat().st_size
+        problems = []
+        if actual_size == 0:
+            problems.append("下载到的文件是空的")
+        elif expected_size and actual_size != expected_size:
+            problems.append(f"文件大小不对（应为 {expected_size} 字节，"
+                            f"实际 {actual_size} 字节）")
+        if expected_sha and hashlib.sha256(
+                dest.read_bytes()).hexdigest() != expected_sha:
+            problems.append("SHA256 校验不一致")
+        if not problems:
+            return dest
+        problem = "；".join(problems)
+        dest.unlink(missing_ok=True)
+    raise RuntimeError(
+        f"更新安装包校验失败（{problem}），已自动重新下载一次仍不对，"
+        "坏文件已删除。请检查网络后重新点「检查更新」，"
+        "或到发布页手动下载新版 Setup 安装包。")
