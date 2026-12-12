@@ -1,0 +1,55 @@
+name: 编译并发布 exe
+
+# 推一个 v 开头的标签（例如 v0.4.0）就自动编译、打包、发 Release
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装依赖
+        run: pip install pyinstaller pillow
+
+      - name: 跑测试
+        run: python -m unittest discover -s tests
+
+      - name: 编译 exe
+        run: >
+          python -m PyInstaller --noconfirm --onefile --windowed
+          --name WeChatPublisher --paths engine
+          --hidden-import gui --hidden-import publisher main.py
+
+      - name: 打包并生成 version.json
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $zip = "WeChatPublisher-v$version-exe.zip"
+          New-Item -ItemType Directory -Force pkg/WeChatPublisher | Out-Null
+          Copy-Item dist/WeChatPublisher.exe pkg/WeChatPublisher/
+          Copy-Item accounts.json pkg/WeChatPublisher/
+          Copy-Item "一键配置.bat" pkg/WeChatPublisher/
+          Copy-Item README.md pkg/WeChatPublisher/
+          Compress-Archive -Path pkg/WeChatPublisher -DestinationPath $zip
+          $url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/$zip"
+          python publish_update.py $zip $version $url "v$version 更新"
+          "ZIP=$zip" >> $env:GITHUB_ENV
+
+      - name: 发布 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ env.ZIP }}
+            version.json
+          generate_release_notes: true
