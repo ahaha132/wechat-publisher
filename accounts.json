@@ -1,0 +1,36 @@
+{
+  "active": "免费好用软件",
+  "accounts": {
+    "免费好用软件": {
+      "account_name": "免费好用软件",
+      "author": "免费好用软件",
+      "theme": "免费好用软件推荐：电脑工具、效率软件与 AI 工具，只推荐真免费、好用的",
+      "audience": "普通电脑用户、上班族和学生",
+      "tone": "实用、口语化、少空话，先说解决什么问题再说怎么用",
+      "topics": [
+        "Everything：电脑文件秒搜，告别翻文件夹",
+        "7-Zip：免费无广告的压缩解压工具",
+        "OBS Studio：免费录屏直播，教程视频够用了",
+        "ShareX：截图录屏标注一站式免费工具",
+        "LibreOffice：免费办公套件，能打开 Word 和 Excel",
+        "VS Code：免费编辑器，写代码改配置都顺手",
+        "WizTree：C 盘满了先用它看谁占地方",
+        "PotPlayer：本地视频播放，倍速字幕都好用",
+        "Geek Uninstaller：卸载软件把残留一起清掉",
+        "QuickLook：空格预览文件，不用双击打开",
+        "LocalSend：手机电脑互传文件，不用数据线",
+        "Bitwarden：免费密码管理器，密码别再记本子上",
+        "Ditto：剪贴板历史，复制过的内容随时找回",
+        "Snipaste：截图贴图对照，写文档做教程神器"
+      ],
+      "publish_time": "20:00",
+      "publish_mode": "draft",
+      "account_type": "personal_uncertified",
+      "deepseek_model": "deepseek-v4-pro",
+      "deepseek_base_url": "https://api.deepseek.com",
+      "word_count": 900,
+      "need_open_comment": 0,
+      "credential_suffix": ""
+    }
+  }
+}
