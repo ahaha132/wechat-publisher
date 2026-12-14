@@ -9,7 +9,7 @@ jobs:
     steps:
       - name: Fetch iOS source
         run: |
-          curl -L -o ios-source.zip https://github.com/ahaha132/wechat-publisher/releases/download/ios-src-v4/ios-source-v4.zip
+          curl -L -o ios-source.zip https://github.com/ahaha132/wechat-publisher/releases/download/ios-src-v5/ios-source-v5.zip
           unzip -q ios-source.zip
           ls ios
       - name: Build (no code signing)
@@ -27,6 +27,6 @@ jobs:
       - name: Publish IPA release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ios-v1.2.1
-          name: WeChat Publisher iOS v1.2.1
+          tag_name: ios-v1.3.0
+          name: WeChat Publisher iOS v1.3.0
           files: WeChatPublisher-iOS.ipa
