@@ -9,7 +9,7 @@ jobs:
     steps:
       - name: Fetch iOS source
         run: |
-          curl -L -o ios-source.zip https://github.com/ahaha132/wechat-publisher/releases/download/ios-src-v13/ios-source-v13.zip
+          curl -L -o ios-source.zip https://github.com/ahaha132/wechat-publisher/releases/download/ios-src-v14/ios-source-v14.zip
           unzip -q ios-source.zip
           ls ios
       - name: Build (no code signing)
