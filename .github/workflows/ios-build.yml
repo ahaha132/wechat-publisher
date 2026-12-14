@@ -1,0 +1,32 @@
+name: iOS Build
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Fetch iOS source
+        run: |
+          curl -L -o ios-source.zip https://github.com/ahaha132/wechat-publisher/releases/download/ios-src-v1/ios-source.zip
+          unzip -q ios-source.zip
+          ls ios
+      - name: Build (no code signing)
+        run: |
+          xcodebuild -project ios/WeChatPublisher.xcodeproj -scheme WeChatPublisher -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package IPA
+        run: |
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          test -n "$APP_PATH"
+          rm -rf Payload WeChatPublisher-iOS.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r WeChatPublisher-iOS.ipa Payload
+          ls -lh WeChatPublisher-iOS.ipa
+      - name: Publish IPA release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-v1.0.0
+          name: WeChat Publisher iOS v1.0.0
+          files: WeChatPublisher-iOS.ipa
